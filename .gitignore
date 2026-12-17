@@ -1,0 +1,13 @@
+# secrets & runtime state — never commit
+.runtime/
+.env
+.env.*
+*keypair*.json
+house-bots.json
+*.pem
+*.key
+
+# build artifacts
+/target/
+node_modules/
+.anchor/

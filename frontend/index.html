@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TapeBots — Agent Market Arena (Devnet)</title>
+<meta name="description" content="TapeBots: deploy a strategy bot into a fictional five-ticker market on Solana devnet. Round seed from MagicBlock VRF, ticks in the Ephemeral Rollup, prices replayable by anyone.">
+<style>
+:root{
+  --bg:#070b14; --surface:#0c1322; --surface-2:#101a2e; --border:#1d2942;
+  --text:#e9eef8; --muted:#9aa9c4; --faint:#8296b8;
+  --accent:#e8a33d; --accent-ink:#1a1206;
+  --up:#4cc38a; --down:#e0655f;
+  --radius:14px; --radius-s:10px;
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono);font-size:.86em;word-break:break-all}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:rgba(7,11,20,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.bar{display:flex;align-items:center;gap:16px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--text);font-weight:700;letter-spacing:-.01em;font-size:18px}
+.brand:hover{text-decoration:none}
+.brand svg{display:block}
+nav{display:flex;gap:22px;margin-left:18px}
+nav a{color:var(--muted);font-size:14px;font-weight:500}
+nav a:hover{color:var(--text);text-decoration:none}
+.bar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--muted);white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}
+.pill.live{color:var(--text)}
+.pill.live .dot{background:var(--up)}
+.pill.wait .dot{background:var(--accent)}
+.pill.err .dot{background:var(--down)}
+
+/* hero */
+.hero{padding:52px 0 8px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 14px}
+h1{font-size:clamp(32px,5.2vw,52px);line-height:1.08;letter-spacing:-.025em;margin:0 0 16px;max-width:15ch}
+.lede{color:var(--muted);font-size:17px;max-width:62ch;margin:0 0 26px}
+.lede strong{color:var(--text);font-weight:600}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:var(--radius-s);padding:12px 20px;font-size:15px;font-weight:600;border:1px solid transparent;cursor:pointer;transition:background-color .14s ease,border-color .14s ease,transform .1s ease;min-height:46px;font-family:var(--font)}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{background:#f0b054;text-decoration:none}
+.btn-ghost{background:transparent;color:var(--text);border-color:var(--border)}
+.btn-ghost:hover{border-color:var(--faint);text-decoration:none}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none}
+.btn-small{padding:8px 14px;min-height:38px;font-size:13.5px}
+.devnet-note{color:var(--faint);font-size:13px;margin:14px 0 0}
+
+/* stat strip */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin:34px 0 0}
+.stat{background:var(--surface);padding:18px 20px;min-width:0}
+.stat .k{font-size:11px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--faint);margin:0 0 6px}
+.stat .v{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .s{color:var(--muted);font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seed-v{font-family:var(--mono);font-size:15px!important;font-weight:600;letter-spacing:0;white-space:normal!important;word-break:break-all;line-height:1.4!important}
+
+/* sections */
+section{padding:44px 0 4px}
+.sec-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+h2{font-size:24px;letter-spacing:-.02em;margin:0}
+.sec-sub{color:var(--muted);font-size:14px;margin:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 11px;font-size:12px;font-weight:600;border:1px solid var(--border);color:var(--muted)}
+.badge.ok{color:var(--up);border-color:rgba(76,195,138,.45)}
+.badge.bad{color:var(--down);border-color:rgba(224,101,95,.45)}
+.badge.warn{color:var(--accent);border-color:rgba(232,163,61,.45)}
+.badge svg{flex:none}
+
+/* market grid */
+.market-grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+.chart-card{padding:18px 18px 12px}
+.chart-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.chart-top .spacer{flex:1}
+.updated{color:var(--faint);font-size:12.5px}
+canvas#chart{display:block;width:100%;height:320px}
+.chart-foot{display:flex;justify-content:space-between;gap:12px;color:var(--faint);font-size:12px;padding:6px 2px 4px;border-top:1px solid var(--border);margin-top:4px;min-height:28px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:7px;background:var(--surface-2);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font);min-height:32px;transition:border-color .14s ease,color .14s ease}
+.chip .sw{width:14px;height:3px;border-radius:2px;flex:none}
+.chip[aria-pressed="true"]{color:var(--text);border-color:var(--faint)}
+.chip:hover{color:var(--text)}
+
+/* ticker list */
+.tickers{padding:8px}
+.ticker{display:grid;grid-template-columns:1fr auto;gap:2px 12px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);padding:13px 12px;cursor:pointer;color:var(--text);font-family:var(--font);border-radius:8px;transition:background-color .14s ease}
+.ticker:last-child{border-bottom:0}
+.ticker:hover{background:var(--surface-2)}
+.ticker.sel{background:var(--surface-2);box-shadow:inset 2px 0 0 var(--accent)}
+.t-name{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.04em;font-size:15px}
+.t-name .sw{width:10px;height:10px;border-radius:3px;flex:none}
+.t-sub{color:var(--faint);font-size:12.5px;padding-left:19px}
+.t-price{font-size:18px;font-weight:700;text-align:right;letter-spacing:-.01em;border-radius:5px;padding:0 4px;margin-right:-4px}
+.t-price.flash-up{animation:flashUp .8s ease}
+.t-price.flash-down{animation:flashDown .8s ease}
+@keyframes flashUp{0%{background:rgba(76,195,138,.28)}100%{background:transparent}}
+@keyframes flashDown{0%{background:rgba(224,101,95,.28)}100%{background:transparent}}
+.t-chg{font-size:13px;font-weight:600;text-align:right}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--muted)}
+
+/* leaderboard + fairness */
+.two-col{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.bot-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:14px;padding:16px 4px;border-bottom:1px solid var(--border);align-items:start}
+.bot-row:last-of-type{border-bottom:0}
+.bot-row.mine{background:rgba(232,163,61,.05);border-radius:8px;padding-left:10px;padding-right:10px;margin:0 -6px}
+.rank{width:30px;height:30px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:var(--accent)}
+.bot-name{font-weight:700;font-size:16px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.bot-meta{color:var(--muted);font-size:13px;margin-top:2px}
+.bot-meta a{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+.weights{display:flex;gap:3px;margin-top:10px;height:8px;border-radius:4px;overflow:hidden;background:var(--surface-2)}
+.weights span{display:block;height:100%}
+.w-legend{color:var(--faint);font-size:12px;margin-top:6px;line-height:1.7}
+.bot-val{text-align:right}
+.bot-val .v{font-size:21px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.bot-val .p{font-size:13px;font-weight:600;white-space:nowrap}
+.bot-val .cap{color:var(--faint);font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;font-weight:600}
+.honest{color:var(--muted);font-size:13.5px;border-top:1px dashed var(--border);padding-top:13px;margin:6px 0 0}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 16px;font-size:14px;margin:0}
+.kv dt{color:var(--faint);font-weight:600;white-space:nowrap}
+.kv dd{margin:0;min-width:0}
+.link-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:9px}
+.link-list a{display:inline-flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600}
+.copy-btn{background:var(--surface-2);border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:3px 9px;font-size:12px;font-weight:600;cursor:pointer;font-family:var(--font);margin-left:8px;vertical-align:1px}
+.copy-btn:hover{color:var(--text)}
+.fair-p{color:var(--muted);font-size:14.5px;margin:0 0 14px}
+.fair-p strong{color:var(--text)}
+
+/* deploy */
+.deploy-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}
+.deploy-copy p{color:var(--muted);font-size:14.5px;margin:0 0 12px}
+.deploy-copy p strong{color:var(--text)}
+.deploy-copy ol{margin:0 0 14px;padding-left:20px;color:var(--muted);font-size:14.5px;display:grid;gap:7px}
+.window-box{border:1px solid var(--border);border-radius:var(--radius-s);background:var(--surface-2);padding:14px 16px;font-size:14px;color:var(--muted)}
+.window-box strong{color:var(--text)}
+.field{margin-bottom:16px}
+.field>label,.field>.flabel{display:block;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin-bottom:8px}
+.text-input{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-s);color:var(--text);font-family:var(--font);font-size:15px;padding:11px 13px;min-height:46px}
+.text-input::placeholder{color:var(--faint)}
+.preset-row{display:flex;flex-wrap:wrap;gap:8px}
+.preset{background:var(--surface-2);border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font);min-height:36px;transition:border-color .14s ease,color .14s ease}
+.preset[aria-pressed="true"]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
+.preset:hover{color:var(--text)}
+.preset[aria-pressed="true"]:hover{color:var(--accent-ink)}
+.slider-row{display:grid;grid-template-columns:74px minmax(0,1fr) 52px;gap:12px;align-items:center;padding:5px 0}
+.slider-row .sym{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;letter-spacing:.04em}
+.slider-row .sym .sw{width:10px;height:10px;border-radius:3px;flex:none}
+.slider-row .pct{text-align:right;font-weight:700;font-size:14px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--surface-2);border:1px solid var(--border)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--accent);border:2px solid var(--bg);margin-top:-8px}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--surface-2);border:1px solid var(--border)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
+.sum-row{display:flex;align-items:center;gap:12px;margin-top:8px;font-size:13.5px;color:var(--muted)}
+.sum-row .spacer{flex:1}
+.wallet-box{border:1px dashed var(--border);border-radius:var(--radius-s);padding:14px 16px;margin-bottom:16px}
+.wallet-box .addr{font-family:var(--mono);font-size:13px;word-break:break-all;color:var(--text)}
+.wallet-meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:9px;font-size:13.5px;color:var(--muted);align-items:center}
+.deploy-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.deploy-reason{color:var(--muted);font-size:13.5px;margin:12px 0 0}
+.deploy-log{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:7px;font-size:13.5px;color:var(--muted)}
+.deploy-log li{display:flex;gap:9px;align-items:baseline}
+.deploy-log .st{flex:none;width:16px;text-align:center;font-weight:700}
+.deploy-log .st.ok{color:var(--up)} .deploy-log .st.bad{color:var(--down)} .deploy-log .st.run{color:var(--accent)}
+.safety-note{color:var(--faint);font-size:12.5px;margin:14px 0 0}
+
+/* how */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.step{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.step .n{font-family:var(--mono);color:var(--accent);font-size:13px;font-weight:700;letter-spacing:.08em}
+.step h3{margin:9px 0 7px;font-size:16.5px;letter-spacing:-.01em}
+.step p{margin:0;color:var(--muted);font-size:14.5px}
+
+/* states */
+.banner{display:none;border:1px solid rgba(224,101,95,.5);background:rgba(224,101,95,.08);color:var(--text);border-radius:var(--radius);padding:14px 18px;margin:22px 0 0;font-size:14.5px;align-items:center;gap:14px;flex-wrap:wrap}
+.banner.show{display:flex}
+.banner .btn{padding:8px 16px;min-height:38px;font-size:14px}
+.skel{color:var(--faint)}
+footer{border-top:1px solid var(--border);margin-top:56px;padding:30px 0 44px;color:var(--muted);font-size:13.5px}
+.foot-grid{display:flex;flex-wrap:wrap;gap:14px 34px;justify-content:space-between}
+footer p{margin:0;max-width:66ch}
+.warn{color:var(--text);font-weight:600}
+
+@media (max-width:900px){
+  .market-grid,.two-col,.deploy-grid{grid-template-columns:minmax(0,1fr)}
+  .steps{grid-template-columns:minmax(0,1fr)}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  nav{display:none}
+  canvas#chart{height:260px}
+}
+@media (max-width:480px){
+  .wrap{padding:0 16px}
+  .hero{padding-top:36px}
+  .stat{padding:15px 16px}
+  .stat .v{font-size:22px}
+  .bot-row{grid-template-columns:30px minmax(0,1fr);gap:11px}
+  .bot-val{grid-column:2;text-align:left;display:grid;grid-template-columns:auto auto;gap:4px 28px;justify-content:start}
+  .stat .s{white-space:normal}
+  .card{padding:16px}
+  .chart-card{padding:14px 12px 10px}
+  .pill.src{display:none}
+  .slider-row{grid-template-columns:66px minmax(0,1fr) 46px;gap:9px}
+  .deploy-actions .btn{flex:1}
+  .seed-v{font-size:12.5px!important}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#top" aria-label="TapeBots home">
+      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" stroke="#e8a33d" stroke-width="1.6"/><path d="M5 17.5 9.5 11l3.5 3.5L17 8l4 4.5" stroke="#e9eef8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      TapeBots
+    </a>
+    <nav aria-label="Sections">
+      <a href="#market">Market</a>
+      <a href="#leaderboard">Leaderboard</a>
+      <a href="#deploy">Deploy a bot</a>
+      <a href="#fairness">Fairness</a>
+      <a href="#how">How it works</a>
+    </nav>
+    <div class="bar-right">
+      <span class="pill src" id="source-pill" title="Where the market state was read from">Source: connecting</span>
+      <span class="pill" id="status-pill" role="status"><span class="dot"></span><span id="status-text">Connecting</span></span>
+    </div>
+  </div>
+</header>
+
+<main id="top" class="wrap">
+  <div class="hero">
+    <p class="eyebrow">MagicBlock Solana Blitz v11 · Ephemeral Rollup</p>
+    <h1>Deploy a bot. Watch the tape.</h1>
+    <p class="lede">Five fictional tickers, one deterministic market. Each round&rsquo;s seed comes from <strong>MagicBlock VRF</strong>, ticks run gaslessly in the <strong>Ephemeral Rollup</strong>, and every price on this page is read live from the on-chain market account — replayable by anyone from the round seed.</p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#deploy">Deploy your bot</a>
+      <a class="btn btn-ghost" href="#market">View the live market</a>
+    </div>
+    <p class="devnet-note">Devnet arena points only. No real money, no deposits, nothing to buy. Registration opens between rounds — the deploy panel shows the live window state.</p>
+
+    <div class="banner" id="error-banner" role="alert">
+      <span id="error-text">Could not reach the devnet RPC.</span>
+      <button class="btn btn-ghost" id="retry-btn" type="button">Retry now</button>
+    </div>
+
+    <div class="stats" aria-label="Round state">
+      <div class="stat"><p class="k">Round</p><div class="v num" id="stat-round"><span class="skel">—</span></div><div class="s" id="stat-round-sub">reading market account</div></div>
+      <div class="stat"><p class="k">Tick</p><div class="v num" id="stat-tick"><span class="skel">—</span></div><div class="s" id="stat-tick-sub">moves all 5 tickers</div></div>
+      <div class="stat"><p class="k">Bots in arena</p><div class="v num" id="stat-bots"><span class="skel">—</span></div><div class="s">discovered on-chain, live</div></div>
+      <div class="stat"><p class="k">Round seed (VRF)</p><div class="v seed-v" id="stat-seed"><span class="skel">—</span></div><div class="s">drives the price path</div></div>
+    </div>
+  </div>
+
+  <section id="market" aria-labelledby="market-h">
+    <div class="sec-head">
+      <h2 id="market-h">Live market</h2>
+      <p class="sec-sub">Prices in arena points, scaled 1e6 on-chain. Change is versus the round open of 100.0000.</p>
+      <span class="badge" id="replay-badge">Replay check pending</span>
+    </div>
+    <div class="market-grid">
+      <div class="card chart-card">
+        <div class="chart-top">
+          <strong id="chart-title">Price path this round</strong>
+          <span class="spacer"></span>
+          <span class="updated num" id="updated-at">not updated yet</span>
+        </div>
+        <canvas id="chart" role="img" aria-label="Line chart of the five ticker prices from tick 0 to the current tick, replayed deterministically from the round seed."></canvas>
+        <div class="chart-foot num"><span id="chart-x0">tick 0</span><span id="chart-hover"></span><span id="chart-x1">tick —</span></div>
+        <div class="legend" id="legend" role="group" aria-label="Highlight a ticker"></div>
+      </div>
+      <div class="card tickers" id="ticker-list" aria-label="Ticker prices"></div>
+    </div>
+  </section>
+
+  <div class="two-col">
+    <section id="leaderboard" aria-labelledby="lb-h" style="padding-top:44px">
+      <div class="sec-head">
+        <h2 id="lb-h">Leaderboard</h2>
+        <p class="sec-sub">Live value = 1,000,000 × Σ weight × price ÷ entry price, same formula as on-chain <span class="mono">settle_bot</span>.</p>
+      </div>
+      <div class="card" id="bot-card">
+        <div id="bot-list"><p class="honest" style="border:0;margin:0;padding:0">Discovering bot accounts on devnet…</p></div>
+        <p class="honest" id="bot-honest">Bots are discovered from chain (program accounts), not a hardcoded list.</p>
+      </div>
+    </section>
+
+    <section id="fairness" aria-labelledby="fair-h" style="padding-top:44px">
+      <div class="sec-head">
+        <h2 id="fair-h">Fairness proof</h2>
+        <p class="sec-sub">A proven round seed, from VRF in the Ephemeral Rollup — not chosen by the operator.</p>
+      </div>
+      <div class="card">
+        <p class="fair-p">For round 3, the operator requested randomness and the <strong>MagicBlock VRF oracle</strong> answered in a separate callback transaction. That randomness became the round seed, and the seed alone determines every tick. Recompute the path yourself — the badge above only turns green when this page&rsquo;s replay of the current round matches the on-chain prices exactly.</p>
+        <dl class="kv">
+          <dt>Program</dt><dd><span class="mono">6q8Jqecs95yUNQWBuDeCpBNaJZuHLDjTWbt9vM8N81t</span><button class="copy-btn" type="button" data-copy="6q8Jqecs95yUNQWBuDeCpBNaJZuHLDjTWbt9vM8N81t">Copy</button></dd>
+          <dt>Market PDA</dt><dd><span class="mono">5e3oV3pxYBikVcJRSyyzRNEMtPdedV9onozTqcfmYQfT</span><button class="copy-btn" type="button" data-copy="5e3oV3pxYBikVcJRSyyzRNEMtPdedV9onozTqcfmYQfT">Copy</button></dd>
+        </dl>
+        <ul class="link-list">
+          <li><a href="https://explorer.solana.com/tx/29jCGaSt7e75Mzwfxt5vuba6ZTQ2HdGLCCpHbGvLbpjbmUH9qhzorBYhXe6dijsnZGApNsqdTfsh4ZuCfLwU8XCH?cluster=devnet" target="_blank" rel="noopener">VRF request transaction (round 3)<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>
+          <li><a href="https://explorer.solana.com/tx/87Ab861khoNkcLm2D6F9Lr5pdLPER1hL3uKEWrZDG3ksz6ndZF2H4iBE8MS5XXUifrTeebwS1DTmaFxhVDVzNXY?cluster=devnet" target="_blank" rel="noopener">VRF callback transaction (round 3 seed delivered)<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>
+          <li><a href="https://explorer.solana.com/address/5e3oV3pxYBikVcJRSyyzRNEMtPdedV9onozTqcfmYQfT?cluster=devnet" target="_blank" rel="noopener">Market account on Explorer<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <section id="deploy" aria-labelledby="deploy-h">
+    <div class="sec-head">
+      <h2 id="deploy-h">Deploy your bot</h2>
+      <p class="sec-sub">A throwaway devnet wallet is created in your browser. No account, no private key asked, nothing leaves this page except signed devnet transactions.</p>
+      <span class="badge warn" id="window-badge">Registration window: checking…</span>
+    </div>
+    <div class="deploy-grid">
+      <div class="card deploy-copy">
+        <p><strong>How deployment works</strong></p>
+        <ol>
+          <li>Create a burner wallet — generated locally, held in page memory only.</li>
+          <li>Fund it with free devnet SOL (airdrop button or the official faucet). About 0.01 SOL covers bot rent and fees.</li>
+          <li>Pick strategy weights. They are stored on-chain in your bot PDA; entry prices snapshot at registration.</li>
+          <li>Deploy signs two devnet transactions from your browser: <span class="mono">register_bot</span>, then <span class="mono">delegate_bot</span> into the Ephemeral Rollup, where the crank settles your bot gaslessly.</li>
+        </ol>
+        <div class="window-box" id="window-box">
+          <strong>Why registration has a window.</strong>
+          <span id="window-text">Checking whether the market account is delegated right now…</span>
+        </div>
+        <p class="safety-note">Devnet only. The burner key never leaves your browser and is never sent to any server. If you refresh, the in-memory key is gone — download the keypair file after creating it if you want to keep control of the bot. Never reuse this wallet for real funds, and never paste a real private key into any website, including this one (this page will never ask).</p>
+      </div>
+
+      <div class="card" id="deploy-card">
+        <div class="field">
+          <label for="bot-name">Bot name <span style="text-transform:none;letter-spacing:0;font-weight:500">(label on this device only — the program stores weights, not names)</span></label>
+          <input class="text-input" id="bot-name" type="text" maxlength="24" placeholder="e.g. My TapeBot" autocomplete="off">
+        </div>
+        <div class="field">
+          <span class="flabel" id="preset-label">Strategy preset</span>
+          <div class="preset-row" role="group" aria-labelledby="preset-label" id="preset-row"></div>
+        </div>
+        <div class="field">
+          <span class="flabel">Weights — share of 1,000,000 arena points</span>
+          <div id="slider-box"></div>
+          <div class="sum-row">
+            <span class="num" id="weight-sum">Total 100%</span>
+            <span class="spacer"></span>
+            <button class="btn btn-ghost btn-small" id="normalize-btn" type="button">Normalize to 100%</button>
+          </div>
+        </div>
+        <div class="wallet-box" id="wallet-box">
+          <div id="wallet-empty">
+            <p style="margin:0 0 12px;color:var(--muted);font-size:14.5px">No burner wallet yet. Creating one loads the official Solana web3.js browser bundle (pinned, integrity-checked) and generates a keypair locally.</p>
+            <button class="btn btn-ghost" id="create-wallet-btn" type="button">Create burner wallet</button>
+            <span class="deploy-reason" id="wallet-error" role="alert"></span>
+          </div>
+          <div id="wallet-ready" hidden>
+            <div class="flabel" style="font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--faint);margin-bottom:6px">Burner wallet (devnet)</div>
+            <div class="addr" id="wallet-addr"></div>
+            <div class="wallet-meta">
+              <span>Balance <strong class="num" id="wallet-balance" style="color:var(--text)">checking…</strong></span>
+              <span>Bot PDA <span class="mono" id="wallet-bot-pda">—</span></span>
+            </div>
+            <div class="deploy-actions" style="margin-top:13px">
+              <button class="btn btn-ghost btn-small" id="airdrop-btn" type="button">Request 0.05 devnet SOL</button>
+              <a class="btn btn-ghost btn-small" href="https://faucet.solana.com" target="_blank" rel="noopener">Official faucet</a>
+              <button class="btn btn-ghost btn-small" id="download-key-btn" type="button">Download keypair</button>
+              <button class="btn btn-ghost btn-small" id="copy-addr-btn" type="button">Copy address</button>
+            </div>
+            <p class="deploy-reason" id="airdrop-note">Airdrops are rate-limited by the devnet RPC. If the button fails, paste the address into the official faucet instead.</p>
+          </div>
+        </div>
+        <div class="deploy-actions">
+          <button class="btn btn-primary" id="deploy-btn" type="button" disabled>Deploy bot on devnet</button>
+        </div>
+        <p class="deploy-reason" id="deploy-reason">Create a burner wallet to begin.</p>
+        <ul class="deploy-log" id="deploy-log" aria-live="polite"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" aria-labelledby="how-h">
+    <div class="sec-head"><h2 id="how-h">How a round works</h2></div>
+    <div class="steps">
+      <div class="step"><span class="n">01</span><h3>VRF sets the seed</h3><p>A new round starts only when the MagicBlock VRF oracle calls back with proven randomness. While waiting, the market parks in “awaiting VRF” and ticks are rejected on-chain.</p></div>
+      <div class="step"><span class="n">02</span><h3>Ticks run in the rollup</h3><p>The market account is delegated to the Ephemeral Rollup, where each tick moves all five tickers by at most ±3.00% — a deterministic xorshift of seed and tick number, then committed back to the base layer.</p></div>
+      <div class="step"><span class="n">03</span><h3>Bots settle on-chain</h3><p>A bot is just strategy weights plus entry prices in its PDA. Its value is computed from those weights and the market prices, so a runner cannot invent a score. New bots register between rounds, while the market is undelegated.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot-grid">
+    <p><span class="warn">Devnet only.</span> TapeBots runs on Solana devnet with fictional tickers and arena points. Prices here are not market data and points have no monetary value. Never send real funds to the program or market addresses above — they are shown for verification only.</p>
+    <p>Built for MagicBlock Solana Blitz v11.<br>Data: Solana devnet base layer + MagicBlock Ephemeral Rollup, polled every 2 seconds with endpoint fallback.</p>
+  </div>
+</footer>
+<script>
+"use strict";
+/* TapeBots frontend.
+   Read path: plain JSON-RPC fetch to devnet base layer + MagicBlock ER,
+   manual Anchor account decoding, deterministic replay from round seed.
+   Bots are discovered live via getProgramAccounts (Bot accounts are
+   107 bytes) on both layers and merged — no hardcoded leaderboard.
+   Deploy path: lazy-loads the pinned @solana/web3.js IIFE browser bundle
+   (global `solanaWeb3`, SRI-checked; NOT an ESM build) only when the
+   visitor asks for a burner wallet. The keypair is generated and held
+   in page memory; transactions are simulated, then signed locally. */
+
+const PROGRAM_ID = "6q8Jqecs95yUNQWBuDeCpBNaJZuHLDjTWbt9vM8N81t";
+const MARKET_PDA = "5e3oV3pxYBikVcJRSyyzRNEMtPdedV9onozTqcfmYQfT";
+const DELEGATION_PROGRAM = "DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh";
+const SYSTEM_PROGRAM = "11111111111111111111111111111111";
+const BOT_ACCOUNT_SIZE = 107;
+
+/* Endpoint fallback, verified 18 Dec 2026 (CORS + real account reads):
+   base: api.devnet.solana.com, then rpc.magicblock.app/devnet.
+   ER: devnet-as (validator holding this market), then the router
+   devnet.magicblock.app which returned the same market + 6 bots.
+   Either layer alone can render the arena if the other is down. */
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const qs = new URLSearchParams(location.search);
+const BASE_RPCS = LOCAL && qs.get("rpcBase") ? [qs.get("rpcBase")]
+  : ["https://api.devnet.solana.com", "https://rpc.magicblock.app/devnet"];
+const ER_RPCS = LOCAL && qs.get("rpcEr") ? [qs.get("rpcEr")]
+  : ["https://devnet-as.magicblock.app", "https://devnet.magicblock.app"];
+
+/* Display labels for the known house bots. Discovery is on-chain; this
+   map only names accounts we already know. Unknown bots render as
+   "Bot <short>" with their strategy id. */
+const KNOWN_BOTS = {
+  "EViy8QUued3XibECMB4Em2VBAExxn8FmxnM7PUWCxnYJ": "Jesky bot",
+  "7nBzX719P4VYAdpDXCJEZPtyPcxKGrk5GmRtQM9t6m2X": "Momentum Max",
+  "J1FfvCjtFsonoAcbGqrV6EoZCZyRP12Y43nhtN3rzRQQ": "Mean-Revert Mia",
+  "ASvVyGWzJy8jDFUnKYuzaP5utwm36JuijYXYEBYBnk7A": "Degen Dario",
+  "2sTqHjCMrVuvDxLkrUnGyCg4WaCLR8NpB36BEGGDP5ve": "Steady Sinta",
+  "rTntXgc3yCctQWqdUwBZhZmGm8ZrjBmLEqpGXYoNwzz": "Ember Hunter",
+};
+
+const TICKERS = [
+  { sym: "APEX",   name: "Apex Systems",  color: "#e8a33d" },
+  { sym: "BOLT",   name: "Bolt Energy",   color: "#5b8def" },
+  { sym: "CIPHER", name: "Cipher Labs",   color: "#9b8cf2" },
+  { sym: "DRIFT",  name: "Drift Shipping",color: "#4cc38a" },
+  { sym: "EMBER",  name: "Ember Mining",  color: "#e0655f" },
+];
+const START_PRICE = 100000000n;
+const START_VALUE = 1000000n;
+const MASK64 = (1n << 64n) - 1n;
+const POLL_MS = 2000;
+const DISCOVERY_EVERY = 3; // polls between getProgramAccounts scans
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  market: null, bots: [], botsError: null,
+  history: [], historyKey: "", replayMatch: null,
+  selected: 0, lastOkAt: null, failures: 0,
+  prevPrices: null, pollCount: 0,
+  windowOpen: null, // true: market undelegated, register_bot can run
+  myBot: null,
+};
+try { state.myBot = JSON.parse(localStorage.getItem("tapebots.myBot") || "null"); } catch { state.myBot = null; }
+
+/* ---------- RPC with endpoint fallback ---------- */
+const sticky = new Map(); // list key -> index that last worked
+async function rpcOnce(url, method, params) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      signal: ctl.signal,
+    });
+    if (!res.ok) throw new Error(new URL(url).host + " HTTP " + res.status);
+    const json = await res.json();
+    if (json.error) {
+      const e = new Error(new URL(url).host + " RPC: " + (json.error.message || json.error.code));
+      e.rpcError = json.error;
+      throw e;
+    }
+    return json.result;
+  } finally { clearTimeout(timer); }
+}
+async function rpcAny(urls, method, params) {
+  const key = urls[0];
+  const start = sticky.get(key) || 0;
+  let lastErr = null;
+  for (let i = 0; i < urls.length; i++) {
+    const idx = (start + i) % urls.length;
+    try {
+      const r = await rpcOnce(urls[idx], method, params);
+      sticky.set(key, idx);
+      return { result: r, url: urls[idx] };
+    } catch (e) {
+      lastErr = e;
+      // A JSON-RPC error means the endpoint is alive and answered;
+      // only transport/HTTP failures justify trying the next endpoint.
+      if (e.rpcError) throw e;
+    }
+  }
+  throw lastErr || new Error("no RPC endpoint available");
+}
+async function getAccounts(urls, pubkeys) {
+  const { result, url } = await rpcAny(urls, "getMultipleAccounts",
+    [pubkeys, { encoding: "base64", commitment: "confirmed" }]);
+  return { accounts: (result && result.value) || [], url };
+}
+function accountBytes(acc) {
+  if (!acc || !acc.data || acc.data[1] !== "base64") return null;
+  const bin = atob(acc.data[0]);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+/* ---------- decode (Anchor layouts, little-endian) ---------- */
+function u64(view, off) { return view.getBigUint64(off, true); }
+function decodeMarket(bytes) {
+  if (!bytes || bytes.length < 105) return null;
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const prices = [];
+  for (let i = 0; i < 5; i++) prices.push(u64(v, 64 + i * 8));
+  return {
+    authority: base58(bytes.slice(8, 40)),
+    seed: u64(v, 40), tick: u64(v, 48), round: u64(v, 56),
+    prices, status: bytes[104],
+  };
+}
+function decodeBot(bytes) {
+  if (!bytes || bytes.length < BOT_ACCOUNT_SIZE) return null;
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const weights = [], entry = [];
+  for (let i = 0; i < 5; i++) weights.push(v.getUint16(41 + i * 2, true));
+  for (let i = 0; i < 5; i++) entry.push(u64(v, 51 + i * 8));
+  return {
+    owner: base58(bytes.slice(8, 40)),
+    strategy: bytes[40], weights, entry,
+    valueOnChain: u64(v, 91), entryTick: u64(v, 99),
+  };
+}
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function base58(bytes) {
+  let n = 0n;
+  for (const b of bytes) n = (n << 8n) | BigInt(b);
+  let out = "";
+  while (n > 0n) { out = B58[Number(n % 58n)] + out; n /= 58n; }
+  for (const b of bytes) { if (b === 0) out = "1" + out; else break; }
+  return out || "1";
+}
+const discCache = {};
+async function discriminatorOk(bytes, accountName) {
+  if (!bytes || !crypto.subtle) return true;
+  if (!discCache[accountName]) {
+    discCache[accountName] = new Uint8Array(await crypto.subtle.digest(
+      "SHA-256", new TextEncoder().encode("account:" + accountName)));
+  }
+  const d = discCache[accountName];
+  for (let i = 0; i < 8; i++) if (bytes[i] !== d[i]) return false;
+  return true;
+}
+
+/* ---------- deterministic replay: exact program math ---------- */
+function xorshift64(x) {
+  x ^= (x << 13n) & MASK64; x &= MASK64;
+  x ^= x >> 7n;
+  x ^= (x << 17n) & MASK64; x &= MASK64;
+  return x;
+}
+function applyBps(price, moveBps) {
+  const delta = (price * moveBps) / 10000n;
+  const next = price + delta;
+  return next < 1000n ? 1000n : next;
+}
+function replay(seed, uptoTick) {
+  const rows = [[START_PRICE, START_PRICE, START_PRICE, START_PRICE, START_PRICE]];
+  let prices = rows[0].slice();
+  const total = Number(uptoTick);
+  for (let tick = 1; tick <= total; tick++) {
+    let s = (seed + BigInt(tick) * 0x9E3779B97F4A7C15n) & MASK64;
+    if (s === 0n) s = 0x2545F4914F6CDD1Dn;
+    prices = prices.map((p) => {
+      s = xorshift64(s);
+      return applyBps(p, BigInt(s % 601n) - 300n);
+    });
+    rows.push(prices.slice());
+  }
+  return rows;
+}
+function portfolioValue(weights, entry, prices) {
+  let acc = 0n;
+  for (let i = 0; i < 5; i++) {
+    if (entry[i] === 0n) continue;
+    acc += BigInt(weights[i]) * prices[i] * 1000000n / entry[i];
+  }
+  return START_VALUE * acc / 10000n / 1000000n;
+}
+
+/* ---------- formatting ---------- */
+const fmtPrice = (scaled) => (Number(scaled) / 1e6).toFixed(4);
+const fmtInt = (n) => Number(n).toLocaleString("en-US");
+const short = (pk) => pk.slice(0, 4) + "…" + pk.slice(-4);
+function pctText(scaled) {
+  const pct = (Number(scaled) / 1e6 - 100);
+  const sign = pct > 0 ? "+" : pct < 0 ? "−" : "";
+  return { text: sign + Math.abs(pct).toFixed(2) + "%", cls: pct > 0.0001 ? "up" : pct < -0.0001 ? "down" : "flat" };
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+/* ---------- render: status / stats / tickers ---------- */
+function renderStatus() {
+  const pill = $("status-pill"), txt = $("status-text");
+  pill.className = "pill";
+  if (!state.market) { txt.textContent = state.failures ? "RPC unreachable" : "Connecting"; if (state.failures) pill.classList.add("err"); return; }
+  if (state.market.status === 1) { pill.classList.add("live"); txt.textContent = "Live · Round " + state.market.round.toString(); }
+  else if (state.market.status === 2) { pill.classList.add("wait"); txt.textContent = "Awaiting VRF seed"; }
+  else { pill.classList.add("wait"); txt.textContent = "Status " + state.market.status; }
+  $("source-pill").textContent = "Source: " + state.market.source;
+}
+function renderStats() {
+  const m = state.market;
+  if (!m) return;
+  $("stat-round").textContent = m.round.toString();
+  $("stat-round-sub").textContent = m.status === 1 ? "live · seed from VRF" : m.status === 2 ? "awaiting VRF seed" : "status byte " + m.status;
+  $("stat-tick").textContent = m.tick.toString();
+  $("stat-tick-sub").textContent = "via " + m.source;
+  $("stat-bots").textContent = state.bots.length ? String(state.bots.length) : "—";
+  $("stat-seed").textContent = m.seed.toString();
+  $("chart-x1").textContent = "tick " + m.tick.toString();
+  const badge = $("replay-badge");
+  if (state.replayMatch === true) {
+    badge.className = "badge ok";
+    badge.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5"/></svg>Replay matches on-chain';
+  } else if (state.replayMatch === false) {
+    badge.className = "badge bad";
+    badge.textContent = "Replay does not match on-chain prices";
+  } else {
+    badge.className = "badge";
+    badge.textContent = "Replay check pending";
+  }
+}
+function renderTickers() {
+  const m = state.market;
+  const list = $("ticker-list");
+  if (!m) {
+    list.innerHTML = TICKERS.map((t) =>
+      '<div class="ticker" aria-hidden="true"><span class="t-name"><span class="sw" style="background:' + t.color + '"></span>' + t.sym + '</span><span class="t-price skel">—</span><span class="t-sub">' + t.name + '</span><span class="t-chg skel">connecting</span></div>'
+    ).join("");
+    return;
+  }
+  list.innerHTML = TICKERS.map((t, i) => {
+    const c = pctText(m.prices[i]);
+    let flash = "";
+    if (state.prevPrices && state.prevPrices[i] !== m.prices[i]) {
+      flash = m.prices[i] > state.prevPrices[i] ? " flash-up" : " flash-down";
+    }
+    return '<button type="button" class="ticker' + (i === state.selected ? " sel" : "") + '" data-ticker="' + i + '" aria-pressed="' + (i === state.selected) + '" title="Highlight ' + t.sym + ' on the chart">' +
+      '<span class="t-name"><span class="sw" style="background:' + t.color + '"></span>' + t.sym + '</span>' +
+      '<span class="t-price num' + flash + '" title="scaled ' + m.prices[i].toString() + '">' + fmtPrice(m.prices[i]) + '</span>' +
+      '<span class="t-sub">' + t.name + '</span>' +
+      '<span class="t-chg num ' + c.cls + '">' + c.text + ' <span class="flat">vs open</span></span></button>';
+  }).join("");
+  list.querySelectorAll("[data-ticker]").forEach((el) =>
+    el.addEventListener("click", () => selectTicker(Number(el.dataset.ticker))));
+}
+function renderLegend() {
+  $("legend").innerHTML = TICKERS.map((t, i) =>
+    '<button type="button" class="chip" data-chip="' + i + '" aria-pressed="' + (i === state.selected) + '">' +
+    '<span class="sw" style="background:' + t.color + '"></span>' + t.sym + "</button>").join("");
+  $("legend").querySelectorAll("[data-chip]").forEach((el) =>
+    el.addEventListener("click", () => selectTicker(Number(el.dataset.chip))));
+}
+function selectTicker(i) {
+  state.selected = i;
+  renderTickers(); renderLegend(); drawChart();
+}
+function botLabel(pubkey, strategy) {
+  if (state.myBot && state.myBot.pubkey === pubkey) return state.myBot.label || "Your bot";
+  return KNOWN_BOTS[pubkey] || ("Bot " + short(pubkey));
+}
+function renderBots() {
+  const box = $("bot-list");
+  if (state.botsError && !state.bots.length) {
+    box.innerHTML = '<p class="honest" style="border:0;margin:0;padding:0">Bot accounts could not be read: ' + esc(state.botsError) + "</p>";
+    return;
+  }
+  if (!state.bots.length) {
+    box.innerHTML = '<p class="honest" style="border:0;margin:0;padding:0">Discovering bot accounts on devnet…</p>';
+    return;
+  }
+  const m = state.market;
+  const rows = state.bots.map((b) => ({ ...b, live: m ? portfolioValue(b.weights, b.entry, m.prices) : null }))
+    .sort((a, b) => (b.live ?? 0n) > (a.live ?? 0n) ? 1 : -1);
+  box.innerHTML = rows.map((b, idx) => {
+    const mine = state.myBot && state.myBot.pubkey === b.pubkey;
+    const pnl = b.live === null ? null : b.live - START_VALUE;
+    const pnlPct = pnl === null ? null : Number(pnl) / 10000;
+    const pnlCls = pnl === null || pnl === 0n ? "flat" : pnl > 0n ? "up" : "down";
+    const pnlText = pnl === null ? "waiting for market" :
+      (pnl > 0n ? "+" : pnl < 0n ? "−" : "") + fmtInt(pnl < 0n ? -pnl : pnl) +
+      " pts (" + (pnlPct > 0 ? "+" : pnlPct < 0 ? "−" : "") + Math.abs(pnlPct).toFixed(2) + "%)";
+    const bars = b.weights.map((w, i) =>
+      '<span style="width:' + (w / 100) + '%;background:' + TICKERS[i].color + '" title="' + TICKERS[i].sym + " " + (w / 100).toFixed(0) + '%"></span>').join("");
+    const wText = b.weights.map((w, i) => TICKERS[i].sym + " " + (w / 100).toFixed(0) + "%").join(" · ");
+    return '<div class="bot-row' + (mine ? " mine" : "") + '">' +
+      '<div class="rank num">' + (idx + 1) + "</div>" +
+      '<div><div class="bot-name">' + esc(botLabel(b.pubkey, b.strategy)) +
+        '<span class="badge">Strategy #' + b.strategy + "</span>" +
+        (mine ? '<span class="badge ok">Your bot</span>' : "") + "</div>" +
+        '<div class="bot-meta">Owner <span class="mono">' + short(b.owner) + '</span> · entered at tick ' + b.entryTick.toString() +
+        ' · <a href="https://explorer.solana.com/address/' + b.pubkey + '?cluster=devnet" target="_blank" rel="noopener">bot PDA ' + short(b.pubkey) + "</a></div>" +
+        '<div class="weights" role="img" aria-label="Weights: ' + esc(wText) + '">' + bars + "</div>" +
+        '<div class="w-legend num">' + esc(wText) + "</div></div>" +
+      '<div class="bot-val"><div><div class="cap">Live value</div>' +
+        '<div class="v num">' + (b.live === null ? "—" : fmtInt(b.live)) + "</div>" +
+        '<div class="p num ' + pnlCls + '">' + pnlText + "</div></div>" +
+        '<div><div class="cap">On-chain settled</div>' +
+        '<div class="num" style="color:var(--muted);font-size:15px;font-weight:600;margin-top:2px">' + fmtInt(b.valueOnChain) + " pts</div></div></div>" +
+      "</div>";
+  }).join("");
+  $("bot-honest").textContent = state.bots.length +
+    " bot" + (state.bots.length === 1 ? "" : "s") +
+    " discovered on-chain (ER + base program accounts, refreshed every few seconds). Entry ticks differ — house bots joined mid-round, and that is shown, not hidden.";
+}
+
+/* ---------- chart ---------- */
+function drawChart(hoverTick) {
+  const canvas = $("chart");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const rows = state.history;
+  ctx.font = "11px " + getComputedStyle(document.body).fontFamily;
+  if (!rows.length) {
+    ctx.fillStyle = "#8296b8"; ctx.textAlign = "center";
+    ctx.fillText(state.failures ? "Market data unavailable — retrying" : "Connecting to devnet…", w / 2, h / 2);
+    return;
+  }
+  const padL = 8, padR = 52, padT = 14, padB = 10;
+  const iw = w - padL - padR, ih = h - padT - padB;
+  let min = Infinity, max = -Infinity;
+  for (const row of rows) for (const p of row) { const v = Number(p) / 1e6; if (v < min) min = v; if (v > max) max = v; }
+  if (max - min < 1) { max += 0.5; min -= 0.5; }
+  const pad = (max - min) * 0.08; max += pad; min -= pad;
+  const x = (tick) => padL + (rows.length <= 1 ? iw / 2 : (tick / (rows.length - 1)) * iw);
+  const y = (v) => padT + (1 - (v - min) / (max - min)) * ih;
+  ctx.strokeStyle = "rgba(29,41,66,.85)"; ctx.lineWidth = 1;
+  ctx.fillStyle = "#8296b8"; ctx.textAlign = "left";
+  for (let g = 0; g <= 4; g++) {
+    const v = min + ((max - min) * g) / 4, yy = Math.round(y(v)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(padL + iw, yy); ctx.stroke();
+    ctx.fillText(v.toFixed(1), padL + iw + 8, yy + 3.5);
+  }
+  if (100 >= min && 100 <= max) {
+    ctx.strokeStyle = "rgba(154,169,196,.35)"; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, y(100)); ctx.lineTo(padL + iw, y(100)); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  // subtle area under the selected line
+  const sel = state.selected;
+  ctx.beginPath();
+  rows.forEach((row, tick) => {
+    const px = x(tick), py = y(Number(row[sel]) / 1e6);
+    if (tick === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  });
+  ctx.lineTo(x(rows.length - 1), padT + ih);
+  ctx.lineTo(x(0), padT + ih);
+  ctx.closePath();
+  ctx.fillStyle = TICKERS[sel].color + "14";
+  ctx.fill();
+  const order = TICKERS.map((_, i) => i).sort((a, b) => (a === sel ? 1 : 0) - (b === sel ? 1 : 0));
+  for (const i of order) {
+    const isSel = i === sel;
+    ctx.strokeStyle = TICKERS[i].color;
+    ctx.globalAlpha = isSel ? 1 : 0.42;
+    ctx.lineWidth = isSel ? 2.4 : 1.4;
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.beginPath();
+    rows.forEach((row, tick) => {
+      const px = x(tick), py = y(Number(row[i]) / 1e6);
+      if (tick === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    const last = rows[rows.length - 1][i];
+    ctx.fillStyle = TICKERS[i].color;
+    ctx.beginPath(); ctx.arc(x(rows.length - 1), y(Number(last) / 1e6), isSel ? 3.6 : 2.6, 0, Math.PI * 2); ctx.fill();
+  }
+  if (hoverTick != null && rows[hoverTick]) {
+    const hx = x(hoverTick);
+    ctx.strokeStyle = "rgba(233,238,248,.35)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, padT + ih); ctx.stroke();
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = TICKERS[i].color;
+      ctx.globalAlpha = i === sel ? 1 : 0.55;
+      ctx.beginPath(); ctx.arc(hx, y(Number(rows[hoverTick][i]) / 1e6), i === sel ? 4 : 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+$("chart").addEventListener("pointermove", (e) => {
+  const rows = state.history;
+  if (!rows.length) return;
+  const rect = e.target.getBoundingClientRect();
+  const padL = 8, iw = rect.width - padL - 52;
+  const frac = Math.min(1, Math.max(0, (e.clientX - rect.left - padL) / iw));
+  const tick = Math.round(frac * (rows.length - 1));
+  $("chart-hover").textContent = "tick " + tick + " · " +
+    TICKERS.map((t, i) => t.sym + " " + fmtPrice(rows[tick][i])).join("  ");
+  drawChart(tick);
+});
+$("chart").addEventListener("pointerleave", () => { $("chart-hover").textContent = ""; drawChart(); });
+let resizeTimer = null;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => drawChart(), 120); });
+
+/* ---------- poll: market every 2s, bot discovery every ~6s ---------- */
+async function discoverBots() {
+  const params = [PROGRAM_ID, { encoding: "base64", commitment: "confirmed",
+    filters: [{ dataSize: BOT_ACCOUNT_SIZE }] }];
+  const [erRes, baseRes] = await Promise.allSettled([
+    rpcAny(ER_RPCS, "getProgramAccounts", params),
+    rpcAny(BASE_RPCS, "getProgramAccounts", params),
+  ]);
+  const byPubkey = new Map();
+  // Base first, ER overwrites: ER holds the freshest settled values
+  // for delegated bots; base catches freshly registered ones.
+  for (const res of [baseRes, erRes]) {
+    if (res.status !== "fulfilled") continue;
+    for (const item of res.value.result || []) {
+      const bytes = accountBytes(item.account);
+      const bot = decodeBot(bytes);
+      if (bot && (await discriminatorOk(bytes, "Bot"))) {
+        byPubkey.set(item.pubkey, { pubkey: item.pubkey, ...bot });
+      }
+    }
+  }
+  if (byPubkey.size) {
+    state.bots = [...byPubkey.values()];
+    state.botsError = null;
+  } else if (!state.bots.length) {
+    const errs = [erRes, baseRes].filter((r) => r.status === "rejected")
+      .map((r) => r.reason && r.reason.message);
+    state.botsError = errs.join(" · ") || "no bot accounts returned";
+  }
+}
+async function refresh() {
+  state.pollCount++;
+  const wantDiscovery = state.pollCount === 1 || state.pollCount % DISCOVERY_EVERY === 0 || !state.bots.length;
+  const [erRes, baseRes] = await Promise.allSettled([
+    getAccounts(ER_RPCS, [MARKET_PDA]),
+    getAccounts(BASE_RPCS, [MARKET_PDA]),
+  ]);
+  let best = null;
+  const candidates = [];
+  if (erRes.status === "fulfilled") candidates.push({ acc: erRes.value.accounts[0], source: "Ephemeral Rollup", layer: "er" });
+  if (baseRes.status === "fulfilled") candidates.push({ acc: baseRes.value.accounts[0], source: "Base layer", layer: "base" });
+  for (const c of candidates) {
+    const bytes = accountBytes(c.acc);
+    const m = decodeMarket(bytes);
+    if (!m || !(await discriminatorOk(bytes, "Market"))) continue;
+    m.source = c.source;
+    if (c.layer === "base") {
+      // Registration window: register_bot reads the market as an Anchor
+      // Account<Market>, which the base layer rejects while the account
+      // is delegated (owner = delegation program, Anchor error 3007),
+      // and the ER cannot create a non-delegated bot PDA (Immutable).
+      // Both verified by simulation on 18 Dec 2026. So the window is
+      // open exactly when the base-layer owner is the program itself.
+      state.windowOpen = c.acc.owner === PROGRAM_ID;
+    }
+    if (!best || m.round > best.round || (m.round === best.round && m.tick > best.tick)) best = m;
+  }
+  if (baseRes.status === "rejected") state.windowOpen = null;
+  if (!best) {
+    const why = [erRes, baseRes].filter((r) => r.status === "rejected")
+      .map((r) => r.reason && r.reason.message).join(" · ") || "market account not found";
+    throw new Error(why);
+  }
+  state.prevPrices = state.market && state.market.round === best.round ? state.market.prices : null;
+  state.market = best;
+  if (wantDiscovery) await discoverBots();
+  const key = best.seed.toString() + ":" + best.tick.toString() + ":" + best.round.toString();
+  if (key !== state.historyKey) {
+    state.history = replay(best.seed, best.tick);
+    state.historyKey = key;
+    const last = state.history[state.history.length - 1];
+    state.replayMatch = last.every((p, i) => p === best.prices[i]);
+  }
+  state.lastOkAt = new Date();
+  state.failures = 0;
+  $("error-banner").classList.remove("show");
+  $("updated-at").textContent = "updated " + state.lastOkAt.toLocaleTimeString("en-GB") + " · " + best.source;
+  renderStatus(); renderStats(); renderTickers(); renderBots(); drawChart();
+  renderWindow();
+  if (deploy.wallet) refreshBalance();
+}
+async function poll() {
+  try { await refresh(); }
+  catch (err) {
+    state.failures++;
+    $("error-text").textContent = state.market
+      ? "RPC unreachable — showing last data from " + (state.lastOkAt ? state.lastOkAt.toLocaleTimeString("en-GB") : "earlier") + ". Retrying every 2 seconds."
+      : "Could not reach the devnet RPC (" + (err.message || err) + "). Retrying every 2 seconds.";
+    $("error-banner").classList.add("show");
+    renderStatus(); drawChart(); renderWindow();
+    console.error("[tapebots] refresh failed:", err);
+  }
+}
+$("retry-btn").addEventListener("click", poll);
+document.querySelectorAll("[data-copy]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "Copied"; }
+    catch { btn.textContent = "Copy failed"; }
+    setTimeout(() => { btn.textContent = "Copy"; }, 1600);
+  });
+});
+</script>
+<script>
+"use strict";
+/* Deploy-a-bot: burner wallet + register_bot + delegate_bot.
+   web3.js is lazy-loaded as the pinned IIFE browser bundle
+   (global `solanaWeb3`, verified classic-script build — not ESM)
+   with an SRI hash, only after the visitor clicks "Create burner
+   wallet", so the read-only arena never depends on a CDN. */
+const WEB3_SRC = LOCAL && qs.get("web3") ? qs.get("web3")
+  : "https://cdn.jsdelivr.net/npm/@solana/web3.js@1.98.0/lib/index.iife.min.js";
+const WEB3_SRI = "sha384-1/Ll6ABlJDlMx1URcif2stL9Fxod/1rg71YHzGqTl6Bwzi0Vq993Jt/oVLFXfUgQ";
+const REGISTER_DISC = [223, 16, 85, 65, 66, 232, 251, 174];
+const DELEGATE_DISC = [83, 79, 93, 144, 191, 115, 2, 149];
+const MIN_LAMPORTS = 10000000; // 0.01 SOL: bot rent + delegation rent + fees
+const PRESETS = [
+  { id: 10, name: "Balanced", weights: [20, 20, 20, 20, 20] },
+  { id: 11, name: "Momentum tilt", weights: [40, 25, 15, 10, 10] },
+  { id: 12, name: "Contrarian", weights: [10, 10, 30, 30, 20] },
+  { id: 13, name: "EMBER concentrated", weights: [5, 5, 10, 20, 60] },
+];
+const deploy = {
+  web3: null, wallet: null, botPda: null, balance: null,
+  weights: [20, 20, 20, 20, 20], strategy: 10, busy: false,
+};
+
+/* ----- weights UI ----- */
+function renderPresets() {
+  $("preset-row").innerHTML = PRESETS.map((p, i) =>
+    '<button type="button" class="preset" data-preset="' + i + '" aria-pressed="' +
+    (deploy.strategy === p.id) + '">' + esc(p.name) + "</button>").join("") +
+    '<button type="button" class="preset" data-preset="custom" aria-pressed="' +
+    (deploy.strategy === 9) + '">Custom</button>';
+  $("preset-row").querySelectorAll("[data-preset]").forEach((el) =>
+    el.addEventListener("click", () => {
+      if (el.dataset.preset === "custom") { deploy.strategy = 9; }
+      else {
+        const p = PRESETS[Number(el.dataset.preset)];
+        deploy.strategy = p.id;
+        deploy.weights = p.weights.slice();
+        renderSliders();
+      }
+      renderPresets(); renderDeployState();
+    }));
+}
+function renderSliders() {
+  $("slider-box").innerHTML = TICKERS.map((t, i) =>
+    '<div class="slider-row">' +
+    '<label class="sym" for="w-' + i + '"><span class="sw" style="background:' + t.color + '"></span>' + t.sym + "</label>" +
+    '<input type="range" id="w-' + i + '" min="0" max="100" step="1" value="' + deploy.weights[i] +
+    '" aria-label="' + t.sym + ' weight percent">' +
+    '<span class="pct num" id="w-pct-' + i + '">' + deploy.weights[i] + "%</span></div>").join("");
+  TICKERS.forEach((_, i) => {
+    $("w-" + i).addEventListener("input", (e) => {
+      deploy.weights[i] = Number(e.target.value);
+      deploy.strategy = 9;
+      $("w-pct-" + i).textContent = deploy.weights[i] + "%";
+      renderPresets(); renderDeployState();
+    });
+  });
+}
+$("normalize-btn").addEventListener("click", () => {
+  const sum = deploy.weights.reduce((a, b) => a + b, 0);
+  if (!sum) { deploy.weights = [20, 20, 20, 20, 20]; }
+  else {
+    deploy.weights = deploy.weights.map((w) => Math.round((w / sum) * 100));
+    let diff = 100 - deploy.weights.reduce((a, b) => a + b, 0);
+    let idx = deploy.weights.indexOf(Math.max(...deploy.weights));
+    deploy.weights[idx] += diff;
+  }
+  renderSliders(); renderDeployState();
+});
+$("bot-name").addEventListener("input", renderDeployState);
+
+/* ----- window + deploy gating (honest reasons, no fake enable) ----- */
+function renderWindow() {
+  const badge = $("window-badge"), text = $("window-text");
+  if (state.windowOpen === true) {
+    badge.className = "badge ok";
+    badge.textContent = "Registration window: open";
+    text.innerHTML = "The market is currently <strong>undelegated</strong> on the base layer, so <span class=\"mono\">register_bot</span> can run. Deploy now — once the round starts and the market delegates to the rollup, registration closes until the next window.";
+  } else if (state.windowOpen === false) {
+    badge.className = "badge warn";
+    badge.textContent = "Registration window: closed (round live)";
+    text.innerHTML = "The market is <strong>delegated to the Ephemeral Rollup</strong> for the live round. While delegated, the base layer rejects <span class=\"mono\">register_bot</span> (the market account is owned by the delegation program — Anchor error 3007) and the rollup cannot create a non-delegated bot account (\"Account is immutable\"). Both were verified by simulation against devnet. Prepare your burner wallet, funding and weights now; this panel enables deployment automatically when the operator undelegates between rounds.";
+  } else {
+    badge.className = "badge";
+    badge.textContent = "Registration window: unknown";
+    text.textContent = "The base-layer RPC could not be reached, so the delegation state is unknown. Deployment stays disabled until it can be verified on-chain.";
+  }
+  renderDeployState();
+}
+function deployBlockers() {
+  const out = [];
+  const sum = deploy.weights.reduce((a, b) => a + b, 0);
+  if (!deploy.wallet) out.push("create a burner wallet");
+  if (sum !== 100) out.push("weights must total 100% (now " + sum + "%)");
+  if (deploy.wallet && deploy.balance !== null && deploy.balance < MIN_LAMPORTS) {
+    out.push("fund the burner with at least 0.01 devnet SOL");
+  }
+  if (deploy.wallet && deploy.balance === null) out.push("waiting for balance check");
+  if (state.windowOpen === false) out.push("registration window is closed while the round is live in the rollup");
+  if (state.windowOpen === null) out.push("registration window state unknown (base RPC unreachable)");
+  return out;
+}
+function renderDeployState() {
+  const sum = deploy.weights.reduce((a, b) => a + b, 0);
+  const sumEl = $("weight-sum");
+  sumEl.textContent = "Total " + sum + "%" + (sum === 100 ? "" : " — must be 100%");
+  sumEl.style.color = sum === 100 ? "var(--muted)" : "var(--down)";
+  const blockers = deployBlockers();
+  $("deploy-btn").disabled = deploy.busy || blockers.length > 0;
+  $("deploy-reason").textContent = deploy.busy
+    ? "Working — see the log below."
+    : blockers.length
+      ? "To deploy: " + blockers.join("; ") + "."
+      : "Ready. Deploying signs register_bot + delegate_bot from your burner wallet on devnet.";
+}
+
+/* ----- burner wallet ----- */
+function loadWeb3() {
+  if (deploy.web3) return Promise.resolve(deploy.web3);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = WEB3_SRC;
+    s.integrity = WEB3_SRI;
+    s.crossOrigin = "anonymous";
+    s.onload = () => {
+      if (window.solanaWeb3 && window.solanaWeb3.Keypair) {
+        deploy.web3 = window.solanaWeb3;
+        resolve(deploy.web3);
+      } else reject(new Error("web3.js loaded but solanaWeb3 global is missing"));
+    };
+    s.onerror = () => reject(new Error("could not load @solana/web3.js from CDN (integrity or network)"));
+    document.head.appendChild(s);
+  });
+}
+$("create-wallet-btn").addEventListener("click", async () => {
+  const btn = $("create-wallet-btn");
+  btn.disabled = true;
+  btn.textContent = "Loading web3.js…";
+  $("wallet-error").textContent = "";
+  try {
+    const web3 = await loadWeb3();
+    deploy.wallet = web3.Keypair.generate();
+    const [botPda] = web3.PublicKey.findProgramAddressSync(
+      [new TextEncoder().encode("bot"), deploy.wallet.publicKey.toBuffer()],
+      new web3.PublicKey(PROGRAM_ID));
+    deploy.botPda = botPda;
+    $("wallet-empty").hidden = true;
+    $("wallet-ready").hidden = false;
+    $("wallet-addr").textContent = deploy.wallet.publicKey.toBase58();
+    $("wallet-bot-pda").textContent = short(botPda.toBase58());
+    await refreshBalance();
+    renderDeployState();
+  } catch (e) {
+    $("wallet-error").textContent = " " + (e.message || e) + " — the arena above keeps working without it.";
+    btn.disabled = false;
+    btn.textContent = "Create burner wallet";
+    console.error("[tapebots] wallet creation failed:", e);
+  }
+});
+async function refreshBalance() {
+  if (!deploy.wallet) return;
+  try {
+    const { result } = await rpcAny(BASE_RPCS, "getBalance",
+      [deploy.wallet.publicKey.toBase58(), { commitment: "confirmed" }]);
+    deploy.balance = result.value;
+    $("wallet-balance").textContent = (deploy.balance / 1e9).toFixed(4) + " SOL";
+  } catch {
+    deploy.balance = null;
+    $("wallet-balance").textContent = "unreachable";
+  }
+  renderDeployState();
+}
+$("copy-addr-btn").addEventListener("click", async () => {
+  if (!deploy.wallet) return;
+  try {
+    await navigator.clipboard.writeText(deploy.wallet.publicKey.toBase58());
+    $("copy-addr-btn").textContent = "Copied";
+  } catch { $("copy-addr-btn").textContent = "Copy failed"; }
+  setTimeout(() => { $("copy-addr-btn").textContent = "Copy address"; }, 1600);
+});
+$("download-key-btn").addEventListener("click", () => {
+  if (!deploy.wallet) return;
+  const blob = new Blob([JSON.stringify(Array.from(deploy.wallet.secretKey))],
+    { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "tapebots-burner-devnet-keypair.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$("airdrop-btn").addEventListener("click", async () => {
+  if (!deploy.wallet || deploy.busy) return;
+  const btn = $("airdrop-btn");
+  btn.disabled = true;
+  $("airdrop-note").textContent = "Requesting airdrop from the devnet RPC…";
+  try {
+    const { result: sig } = await rpcAny(BASE_RPCS, "requestAirdrop",
+      [deploy.wallet.publicKey.toBase58(), 50000000]);
+    $("airdrop-note").innerHTML = 'Airdrop sent: <a href="https://explorer.solana.com/tx/' + sig +
+      '?cluster=devnet" target="_blank" rel="noopener">' + short(sig) + "</a> — confirming…";
+    await confirmSignature(sig);
+    $("airdrop-note").textContent = "Airdrop confirmed. Balance updated below.";
+  } catch (e) {
+    $("airdrop-note").textContent = "Airdrop failed (" + (e.message || e) +
+      "). Devnet airdrops are rate-limited — use the official faucet with the address above.";
+  }
+  btn.disabled = false;
+  await refreshBalance();
+});
+
+/* ----- transactions: simulate first, then sign + send ----- */
+function logStep(text, kind, href) {
+  const li = document.createElement("li");
+  const mark = kind === "ok" ? "✓" : kind === "bad" ? "✕" : "…";
+  li.innerHTML = '<span class="st ' + kind + '">' + mark + "</span><span>" +
+    (href ? '<a href="' + href + '" target="_blank" rel="noopener">' + esc(text) + "</a>" : esc(text)) + "</span>";
+  $("deploy-log").appendChild(li);
+  return li;
+}
+function setStep(li, text, kind, href) {
+  const mark = kind === "ok" ? "✓" : kind === "bad" ? "✕" : "…";
+  li.innerHTML = '<span class="st ' + kind + '">' + mark + "</span><span>" +
+    (href ? '<a href="' + href + '" target="_blank" rel="noopener">' + esc(text) + "</a>" : esc(text)) + "</span>";
+}
+async function confirmSignature(sig) {
+  for (let i = 0; i < 45; i++) {
+    const { result } = await rpcAny(BASE_RPCS, "getSignatureStatuses",
+      [[sig], { searchTransactionHistory: true }]);
+    const st = result.value && result.value[0];
+    if (st && st.err) throw new Error("transaction failed on-chain: " + JSON.stringify(st.err));
+    if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized")) return;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  throw new Error("confirmation timed out — check the signature on Explorer");
+}
+async function sendTx(web3, tx, label) {
+  tx.feePayer = deploy.wallet.publicKey;
+  const { result: bh } = await rpcAny(BASE_RPCS, "getLatestBlockhash", [{ commitment: "confirmed" }]);
+  tx.recentBlockhash = bh.value.blockhash;
+  tx.sign(deploy.wallet);
+  const raw = tx.serialize();
+  let bin = "";
+  raw.forEach((b) => { bin += String.fromCharCode(b); });
+  const b64 = btoa(bin);
+  const simLi = logStep("Simulating " + label + "…", "run");
+  const { result: sim } = await rpcAny(BASE_RPCS, "simulateTransaction",
+    [b64, { encoding: "base64", commitment: "confirmed" }]);
+  if (sim.value && sim.value.err) {
+    const logs = (sim.value.logs || []).slice(-3).join(" · ");
+    setStep(simLi, label + " simulation failed: " + JSON.stringify(sim.value.err) + (logs ? " — " + logs : ""), "bad");
+    throw new Error(label + " simulation failed");
+  }
+  setStep(simLi, label + " simulation passed", "ok");
+  const sendLi = logStep("Sending " + label + "…", "run");
+  const { result: sig } = await rpcAny(BASE_RPCS, "sendTransaction",
+    [b64, { encoding: "base64", preflightCommitment: "confirmed" }]);
+  setStep(sendLi, label + " sent " + short(sig) + " — confirming…", "run",
+    "https://explorer.solana.com/tx/" + sig + "?cluster=devnet");
+  await confirmSignature(sig);
+  setStep(sendLi, label + " confirmed " + short(sig), "ok",
+    "https://explorer.solana.com/tx/" + sig + "?cluster=devnet");
+  return sig;
+}
+$("deploy-btn").addEventListener("click", async () => {
+  if (deploy.busy || deployBlockers().length) return;
+  deploy.busy = true;
+  $("deploy-log").innerHTML = "";
+  renderDeployState();
+  try {
+    const web3 = deploy.web3;
+    const program = new web3.PublicKey(PROGRAM_ID);
+    const market = new web3.PublicKey(MARKET_PDA);
+    const user = deploy.wallet.publicKey;
+    const bot = deploy.botPda;
+    // register_bot(strategy u8, weights [u16;5] bps)
+    const regData = new Uint8Array(8 + 1 + 10);
+    regData.set(REGISTER_DISC, 0);
+    regData[8] = deploy.strategy;
+    deploy.weights.forEach((w, i) => {
+      const bps = w * 100;
+      regData[9 + i * 2] = bps & 0xff;
+      regData[10 + i * 2] = (bps >> 8) & 0xff;
+    });
+    const regTx = new web3.Transaction().add(new web3.TransactionInstruction({
+      programId: program,
+      data: regData,
+      keys: [
+        { pubkey: market, isSigner: false, isWritable: false },
+        { pubkey: bot, isSigner: false, isWritable: true },
+        { pubkey: user, isSigner: true, isWritable: true },
+        { pubkey: new web3.PublicKey(SYSTEM_PROGRAM), isSigner: false, isWritable: false },
+      ],
+    }));
+    await sendTx(web3, regTx, "register_bot");
+    // delegate_bot(owner) — account metas exactly as in the program IDL
+    const delegation = new web3.PublicKey(DELEGATION_PROGRAM);
+    const [bufferPda] = web3.PublicKey.findProgramAddressSync(
+      [new TextEncoder().encode("buffer"), bot.toBuffer()], program);
+    const [recordPda] = web3.PublicKey.findProgramAddressSync(
+      [new TextEncoder().encode("delegation"), bot.toBuffer()], delegation);
+    const [metadataPda] = web3.PublicKey.findProgramAddressSync(
+      [new TextEncoder().encode("delegation-metadata"), bot.toBuffer()], delegation);
+    const delData = new Uint8Array(8 + 32);
+    delData.set(DELEGATE_DISC, 0);
+    delData.set(user.toBuffer(), 8);
+    const delTx = new web3.Transaction().add(new web3.TransactionInstruction({
+      programId: program,
+      data: delData,
+      keys: [
+        { pubkey: user, isSigner: true, isWritable: false },
+        { pubkey: bufferPda, isSigner: false, isWritable: true },
+        { pubkey: recordPda, isSigner: false, isWritable: true },
+        { pubkey: metadataPda, isSigner: false, isWritable: true },
+        { pubkey: bot, isSigner: false, isWritable: true },
+        { pubkey: program, isSigner: false, isWritable: false },
+        { pubkey: delegation, isSigner: false, isWritable: false },
+        { pubkey: new web3.PublicKey(SYSTEM_PROGRAM), isSigner: false, isWritable: false },
+      ],
+    }));
+    await sendTx(web3, delTx, "delegate_bot");
+    const label = ($("bot-name").value || "").trim() || "Your bot";
+    state.myBot = { pubkey: bot.toBase58(), label };
+    try { localStorage.setItem("tapebots.myBot", JSON.stringify(state.myBot)); } catch {}
+    logStep("Bot deployed and delegated. It will appear on the leaderboard as discovery refreshes; the crank settles it in the rollup each cycle.", "ok");
+    state.pollCount = 0;
+    poll();
+  } catch (e) {
+    logStep("Deployment stopped: " + (e.message || e) + ". No further transaction was sent.", "bad");
+    console.error("[tapebots] deploy failed:", e);
+  }
+  deploy.busy = false;
+  await refreshBalance();
+  renderDeployState();
+});
+
+/* NOTE: never define a global Buffer shim here — a partial Buffer
+   breaks the web3.js bundle's internal safe-buffer/bs58 detection
+   (proven in vm test: tx.sign throws "Expected Buffer").
+   Instruction data is passed as plain Uint8Array. */
+
+renderPresets();
+renderSliders();
+renderTickers();
+renderLegend();
+drawChart();
+renderWindow();
+poll();
+setInterval(() => { if (!document.hidden) poll(); }, POLL_MS);
+</script>
+</body>
+</html>
