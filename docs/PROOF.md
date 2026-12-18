@@ -72,6 +72,95 @@ every 4 ticks, fresh VRF round via the ER queue on demand or at tick 240.
 (deterministic, last randomness byte matters, never zero) and exact price
 replay from a VRF seed. Program built with `cargo build-sbf --arch v3`.
 
+## 5. Registration window, sponsored-commit cap, visitor bot (18 Dec 2026)
+
+Two gaps were found and fixed live. First, while a round is live the market
+is delegated, so `register_bot` cannot run (base layer: Anchor rejects an
+account owned by the delegation program; ER: a new bot PDA is "Account is
+immutable" — both proven by simulation). Second, from round 5 tick 12
+`commit_bot` failed repeatedly with `0xA0000000` and took the whole
+settle+commit down with it (base layer stuck at tick 8). Simulation gave
+the exact message: "sponsored commit limit exceeded … reserved commit ID
+11 exceeds the limit of 10. Undelegate and re-delegate the account or use
+a delegated account as the payer" — matching MagicBlock's official
+fees-and-commit-economics docs: without a delegated fee payer, a delegated
+account may commit 10 times, the 11th fails, and a final
+commit-and-undelegate remains allowed after the cap. The old
+commit-every-4-ticks schedule (60 commits per 240-tick round) was
+guaranteed to hit the cap mid-round.
+
+The crank now: settles all bots in the ER every 4 ticks (gasless), commits
+to base only at tick 4 and every 30 ticks (ticks 4, 30, …, 240 = 9 normal
+commits per delegation session, cap 10, margin 1), never retries a cap
+error, and isolates per-bot failures. At tick 240 (or a manual flag) it
+settles everything, commit-and-undelegates all bots + market, holds a
+**5-minute registration window** open (market PDA base-layer owner = the
+TapeBots program while open — the authoritative signal; the ER owner is
+always the program), then re-delegates everything — including visitor
+bots discovered via `getProgramAccounts` on base (107-byte Bot accounts,
+capped at 32 cranked bots) — and requests a fresh VRF seed via the ER
+queue. The rotation also resets every account's 10-commit quota. Cycle:
+240 ticks × 25 s + 5-minute window + transitions ≈ **106 minutes**
+window-to-window. Measured rotation cost: re-delegating 6 bots + market
+spent 0.02163188 SOL devnet (~0.003 SOL/account delegation deposit, no
+undelegate refund once commits ≥ 2, per the docs), i.e. ~0.025 SOL devnet
+per round with 7 bots + market. ER ticks/settles/commits/VRF remain
+gasless.
+
+Live window + visitor flow, end to end (18 Dec 2026, WIB):
+
+- 04:36:20 transition: settle 6 bots, undelegate 6 bots + market (market
+  tx `2QWCiTBUyjaaji4DTcV7tQnquA7HGw6vqucEu6kRrkfiP8DYKGwoagviD3k1d6xQcwdDiecEvD9hZnkTySecXyJH`),
+  base owner of the market = program.
+- **WINDOW_OPEN 04:36:30–04:41:30** (exactly 300 s). Window state is
+  persisted, so a runner killed mid-window resumes until the original
+  close time (proven below).
+- Visitor proof (`scripts/visitor-proof.js`): fresh burner
+  `4S6tKJKi7Zb9QdyvhoLDb4mK8XrQuhY64MgfMTqpdzDS`. The cluster RPC faucet
+  rejected the airdrop (`410 Gone … The RPC faucet is closed on this
+  cluster`), so the burner was funded with 0.01 devnet SOL from the crank
+  wallet (tx
+  `3YktVVNQbPAyYLP3yPWZy8Cwb8D8UQ8f2UFp7bK6BgTCuiZ5aXADLqQhRuAZiogsgGhjLpeYSRG3TLV7kkntLvqd`)
+  — stated honestly; a real visitor funds a burner via the web faucet.
+- `register_bot` (strategy 6, weights [3000, 2000, 2000, 1500, 1500])
+  inside the live window: tx
+  `54L5436cjhADemYFnhERXksv633gBvcVN9BQo9zyXgoQFQaPoZ9ZjUUZgRjGqmFfwAiRXV32mzpphaFjkDDfWfpe`,
+  bot PDA `3Gj4rwbgKCKTMgw3GSadvSd3LrSpa96Cg19fux4iPV1A`. `delegate_bot`
+  paid by the burner: tx
+  `21yMKRygwyurDy1n5FwK7SAsoYh82HZcejP8689j2bbDgsjVrjWUyfQq8DTkXH3vQH2Soeojn57kCySUs4GxZ3Ps`.
+  Burner spent 0.003733205 SOL total (register rent + delegation deposit +
+  fees).
+- 04:41:30 window closed → re-delegate 6 house bots + market (Visitor
+  Proof already delegated) → `request_round_seed` ER tx
+  `4ui5fYcXSkphAxbVZMA97URBftarbBf82NZeBC8Pkx9657gWwjDpB5Pmm5pLb8XSLBJRY2GKBUVxXyyGuvdi4MsW`
+  → VRF callback opened **round 6, tick 0, seed 5049420189039418074**.
+- Round 6 tick 4: the crank settled + committed **7 bots including Visitor
+  Proof** (value 972,115; settle tx
+  `2SkiHZdSLQhzpT19KzQD7ijYbJp5Z5R84nhW57LpDA7hRe2kRKSX2vsrh6zBwy6eQjNxtNc3hthv1KUyP9FxzPg3`,
+  commit tx
+  `28bAvSEdBn9ZqLAmrrgf8s7ZRfvjju5CwiDKvyc96aqWz1tLQjNsAkAPWNctKKivRqawgn1mcTH93KXxMu6Sjh6E`).
+  Independent probe: ER leaderboard 7 bots, Visitor Proof #6 at 972,115,
+  base-layer PDA value identical (commit snapshot landed), and a simulated
+  `commit_bot` for the previously capped bot passed again — the rotation
+  reset the quota.
+
+Resilience, tested live: `kill -9` on the runner at 04:37:01, mid-window →
+watchdog restarted it within 5 s → the new runner read the persisted
+window state and held the window until the original 04:41:30 close (no
+early close, no stuck undelegated market) → round 6 opened on schedule.
+A failed balance read no longer kills the loop (previously a watchdog
+restart loop when an RPC fetch failed).
+
+Honest notes: entry prices are not reset between rounds, so Visitor
+Proof's round-6 value is measured against its entry at round 5's final
+prices (entry tick shown in the UI). Not yet observed when this was
+written: the fully automatic tick-240 window trigger (the proven window
+used the manual flag, same code path), a full 9-commit round, auto-
+delegation of a visitor bot that never delegated itself (proven via house
+bots on the same base-scan path), and multi-day endurance. Each visitor
+bot adds ~0.0031 SOL devnet/round of re-delegation deposit paid by the
+crank, so registration spam could drain a devnet crank wallet over days.
+
 ## Known limitations (stated, not hidden)
 
 - New rounds reset prices to 100 but not bots' entry prices; values in
