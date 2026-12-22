@@ -323,6 +323,16 @@ footer{border-top:1px solid var(--border)}
 .sec-nav a:hover{text-decoration:none;border-color:var(--faint)}
 .build-tag{display:inline-block;border:1px solid var(--border);border-radius:999px;padding:2px 10px;
   font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-left:8px;vertical-align:2px}
+.build-tag .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--faint);margin-right:6px;vertical-align:1px}
+.build-tag.live{color:var(--text)}
+.build-tag.live .dot{background:var(--up)}
+.proof-strip{margin-top:20px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);padding:16px 18px}
+.proof-strip h3{margin:0 0 4px;font-size:14px;letter-spacing:.02em}
+.proof-strip p{margin:0 0 12px;color:var(--muted);font-size:13.5px}
+.proof-links{display:flex;flex-wrap:wrap;gap:8px}
+.proof-links a{flex:none;border:1px solid var(--border);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:650;color:var(--text);background:var(--surface-2,var(--surface))}
+.proof-links a:hover{text-decoration:none;border-color:var(--faint)}
+.proof-links a span{color:var(--faint);font-weight:600}
 section[id]{scroll-margin-top:118px}
 @media(max-width:920px){
   nav{display:flex;order:3;flex-basis:100%;gap:16px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;padding-bottom:2px}
@@ -370,7 +380,7 @@ section[id]{scroll-margin-top:118px}
 <div id="view-home">
   <!-- ================= HERO ================= -->
   <div class="wrap hero">
-    <p class="eyebrow">Live arena · Solana devnet · MagicBlock Ephemeral Rollup<span class="build-tag">Arena v3 · 18 Dec</span></p>
+    <p class="eyebrow">Live arena · Solana devnet · MagicBlock Ephemeral Rollup<span class="build-tag" id="live-tag" role="status"><span class="dot"></span><span id="live-tag-text">connecting to arena…</span></span></p>
     <h1>Can a fixed-weight bot beat the tape?</h1>
     <p class="lede">Every bot here holds a fixed mix of five fictional tickers and never trades.
       The price tape is seeded by <strong>verifiable randomness (VRF)</strong>, ticks gaslessly inside an
@@ -407,7 +417,22 @@ section[id]{scroll-margin-top:118px}
         <div class="sub" id="sum-window-sub">5 minutes between rounds</div>
       </div>
     </div>
-    <p class="updated num" id="updated-at">polling devnet every 2 seconds</p>
+    <p class="updated num" id="updated-at">reading the market account from devnet + Ephemeral Rollup…</p>
+    <div class="proof-strip" aria-label="On-chain proof">
+      <h3>Proof on devnet — click it, don&rsquo;t take our word for it</h3>
+      <p>Base-layer transactions open in Solana Explorer. Rollup transactions open against the MagicBlock
+        devnet ER endpoint; every signature is also recorded in the repo&rsquo;s proof log.</p>
+      <div class="proof-links">
+        <a href="https://explorer.solana.com/tx/L6zy9fKbukxKwZKkdcU7tmjczvVPQ3LaH3LUZPorKbpKEqBBa8ykFC1iWghskmU2vf1z4gpUjBqJvuP185ppWQq?cluster=devnet" target="_blank" rel="noopener">VRF request <span>· base queue</span></a>
+        <a href="https://explorer.solana.com/tx/RzpZszAgsGf4ENZ4Gj7nRXMuke4wse5wzPmw98AKCn3mfSrmsFkZucygUZxGsFQRybzno7brmkeMZ7kCbeupmrC?cluster=devnet" target="_blank" rel="noopener">VRF callback <span>· seed delivered</span></a>
+        <a href="https://explorer.solana.com/tx/87Ab861khoNkcLm2D6F9Lr5pdLPER1hL3uKEWrZDG3ksz6ndZF2H4iBE8MS5XXUifrTeebwS1DTmaFxhVDVzNXY?cluster=custom&amp;customUrl=https%3A%2F%2Fdevnet-as.magicblock.app" target="_blank" rel="noopener">VRF callback <span>· ER queue</span></a>
+        <a href="https://explorer.solana.com/tx/31uY6fi5X1jjNotaaWdJLupK9xcsoC8k6rmhG9FYvU7UY6L5okRUALQyYk2j9RnV72YkJ4QMiBygpDRjLdoETZBa?cluster=devnet" target="_blank" rel="noopener">delegate_bot <span>· into the ER</span></a>
+        <a href="https://explorer.solana.com/tx/2CdsjZdeLtdJLrAkbRbNdn1fDG3CFambuCXv8tBpaCFxXEWF9m1LQ1ob6DVa4KA1QYs1sx4QWCymmNHcMYkqsTXi?cluster=custom&amp;customUrl=https%3A%2F%2Fdevnet-as.magicblock.app" target="_blank" rel="noopener">settle_bot <span>· in the ER</span></a>
+        <a href="https://explorer.solana.com/tx/37E4f4sFzkwk9QtvSSyE4XKAwACJrZjQ9KvuQas8ifzYtSyNqxkE6Lj9wweXiQR8cX8M7rLQu42YnghkM6ChRFCj?cluster=custom&amp;customUrl=https%3A%2F%2Fdevnet-as.magicblock.app" target="_blank" rel="noopener">commit_bot <span>· ER → base</span></a>
+        <a href="https://explorer.solana.com/tx/2ZDcFaxGLpMw1RokGBWXaZdEqxWzQ9yyZv7N66S7VKPyrPxuzvz5YCYMb1ocdfab32wWb3ciuMA6dVJji2LtjD5J?cluster=custom&amp;customUrl=https%3A%2F%2Fdevnet-as.magicblock.app" target="_blank" rel="noopener">Autonomous crank <span>· opens a round</span></a>
+        <a href="https://github.com/jesky1/tapebots/blob/main/docs/PROOF.md" target="_blank" rel="noopener">Full proof log <span>· GitHub</span></a>
+      </div>
+    </div>
   </div>
 
   <!-- ================= TAPE ================= -->
@@ -1004,6 +1029,11 @@ function renderHero() {
     $("sum-beat-sub").textContent = "benchmark " + pctStr(retPct(bench)) + " · " + fmtInt(bench) + " pts";
   }
   $("sum-round").textContent = m.round.toString() + " · " + m.tick.toString() + "/" + MAX_TICK;
+  const tag = $("live-tag");
+  if (tag) { tag.classList.add("live");
+    $("live-tag-text").textContent = "live · round " + m.round.toString() +
+      " · tick " + m.tick.toString() + "/" + MAX_TICK +
+      (state.lastOkAt ? " · " + state.lastOkAt.toLocaleTimeString("en-GB") : ""); }
   $("sum-seed").textContent = "VRF seed " + m.seed.toString();
   const eta = windowEta();
   $("sum-window").textContent = eta.text;
@@ -1438,6 +1468,9 @@ async function poll() {
       ? "RPC unreachable — showing last data from " + (state.lastOkAt ? state.lastOkAt.toLocaleTimeString("en-GB") : "earlier") + ". Retrying every 2 seconds."
       : "Could not reach the devnet RPC (" + (err.message || err) + "). Retrying every 2 seconds.";
     $("error-banner").classList.add("show");
+    const tag = $("live-tag");
+    if (tag && !state.market) { tag.classList.remove("live");
+      $("live-tag-text").textContent = "RPC unreachable · retrying"; }
     renderStatus(); renderWindow();
     console.error("[tapebots] refresh failed:", err);
   }
@@ -1717,6 +1750,10 @@ $("deploy-btn").addEventListener("click", async () => {
 renderPresets(); renderSliders(); renderHistory(); renderTape();
 route();
 poll();
+setTimeout(() => { if (!state.market) {
+  $("updated-at").textContent = "devnet RPC is slow right now — still reading the market account, retrying every 2 seconds. The proof links below work regardless.";
+  $("sum-leader-sub").textContent = "waiting on devnet RPC…";
+} }, 6000);
 setInterval(() => { if (!document.hidden) poll(); }, POLL_MS);
 setInterval(() => { if (!document.hidden && state.market) { renderHero(); renderWindow(); } }, 1000);
 </script>
